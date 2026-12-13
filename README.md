@@ -12,6 +12,34 @@
 
 Text your own phone a command word and your PIN to lock it, ring it at full volume, get a GPS map link back, wipe the folders you chose or factory reset it, each behind a 15-second warning you can cancel. No internet permission, no account, nothing leaves the phone except the texts.
 
+### Five commands
+
+- **LOCK:** Locks the screen straight away and texts back where the phone is.
+- **RING:** Full alarm volume for up to five minutes, even on silent. Your PIN stops it.
+- **LOCATE:** A satellite GPS fix with its accuracy and age, sent back as a map link.
+- **WIPE and RESET:** Wipe only the folders you chose, or ask Android for a full factory reset where the phone allows it.
+
+### Built to be safe
+
+- **15-second warning:** A loud on-screen alarm before any wipe or reset, cancelled by your PIN.
+- **Test mode:** Every command a dry run: no alarm, no GPS, no texts and nothing deleted.
+- **Wrong-PIN lockout:** Three wrong PINs lock remote input for an hour and text your trusted contact.
+- **Nothing chosen for you:** No folders are picked until you pick them, and RESET has its own switch.
+
+### Private
+
+- **No internet permission:** TextWipe cannot go online. Replies are ordinary texts.
+- **Encrypted on the phone:** Settings, history and pending commands, with keys in the phone's secure hardware.
+- **No PIN or message kept:** PINs are stored only as a salted hash and message text is never saved.
+- **Locked app:** PIN or fingerprint to open it, and it locks again when you leave it.
+
+### Optional extras
+
+- **WhatsApp and RCS:** Commands can also come from message notifications, if you switch it on.
+- **Trusted contact:** A number to text if someone keeps guessing your PIN.
+- **After a restart:** A pending wipe or reset starts a fresh warning after the first unlock.
+- **Dark, light or match phone:** Pick the look in Settings.
+
 > **Please read before you download:** Using it on a phone that isn't yours, or to destroy evidence, is a crime. [What the law says](https://torusapps.com/law/#textwipe).
 
 ## Download the TextWipe APK
