@@ -1,0 +1,4 @@
+storeFile=signing/textwipe-release.jks
+storePassword=REPLACE_WITH_SUPPLIED_STORE_PASSWORD
+keyAlias=textwipe
+keyPassword=REPLACE_WITH_SUPPLIED_KEY_PASSWORD
