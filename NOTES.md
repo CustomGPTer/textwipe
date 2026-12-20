@@ -1,7 +1,8 @@
-TextWipe 1.0.3 ties the app into TorusApps.com.
+TextWipe 1.0.4
 
-- Settings: Check for updates and Website open the TextWipe page on torusapps.com, More apps opens torusapps.com, and there are new Privacy policy and Email rows. TextWipe still has no internet permission.
-- The in-app list of other apps and its icons are gone, so the app is smaller.
-- A smooth animated opening screen and an Android 12+ splash with no white flash.
+New
+- TextWipe is now open source under the GNU GPL version 3. Anyone can read the code, check what it does and build it themselves: github.com/CustomGPTer/textwipe
+- Settings has an "Open source (GPL-3.0)" row that opens the source code and licence, and a credit line.
+- Each release is now checked automatically against the published source, file for file.
 
-Installs over the earlier version and keeps everything.
+Nothing else has changed. Install over your current TextWipe to keep everything.
