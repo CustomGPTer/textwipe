@@ -31,6 +31,8 @@ fun accessIcon(id: String) = when (id) {
     "admin", "reset" -> Icons.Rounded.AdminPanelSettings
     "notifications", "listener" -> Icons.Rounded.Notifications
     "fullscreen" -> Icons.Rounded.Fullscreen
+    "alarms" -> Icons.Rounded.History
+    "unused" -> Icons.Rounded.VerifiedUser
     "dnd" -> Icons.AutoMirrored.Rounded.VolumeUp
     else -> Icons.Rounded.BatteryChargingFull
 }
@@ -43,6 +45,7 @@ fun accessIcon(id: String) = when (id) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable fun Dashboard(items: List<AccessItem>, onPermissions: () -> Unit, onGuide: () -> Unit, onFix: (AccessItem) -> Unit,
     engineEnabled: Boolean = false, testMode: Boolean = true, readyForWipe: Boolean = false, pending: PendingWipe? = null, rootCount: Int = 0, remoteLocked: Boolean = false, onCommands: () -> Unit = {}) {
     val required = items.filter { !it.optional }
@@ -50,7 +53,7 @@ fun accessIcon(id: String) = when (id) {
     val colors = MaterialTheme.colorScheme
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(22.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column { Eyebrow("TEXTWIPE"); Text("Protection", style = MaterialTheme.typography.headlineLarge) }
                 StatusPill(if (!engineEnabled) "INPUT PAUSED" else if (remoteLocked) "INPUT LOCKED" else if (testMode) "TEST MODE" else if (readyForWipe) "ARMED" else "CHECK ACCESS", engineEnabled && !remoteLocked && !testMode && readyForWipe)
             }
@@ -59,9 +62,9 @@ fun accessIcon(id: String) = when (id) {
             GlassCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Shield(Modifier.size(180.dp))
-                    Text(if (!engineEnabled) "Your control. On your terms." else if (remoteLocked) "Remote PIN lockout." else if (testMode) "Test with confidence." else if (readyForWipe) "Your commands are armed." else "Review command access.", style = MaterialTheme.typography.headlineMedium)
+                    Text(if (!engineEnabled) "Your control. On your terms." else if (remoteLocked) "Slowed after wrong PINs." else if (testMode) "Test with confidence." else if (readyForWipe) "Your commands are armed." else "Review command access.", style = MaterialTheme.typography.headlineMedium)
                     Spacer(Modifier.height(9.dp))
-                    Text(if (!engineEnabled) "Remote input is paused. No commands will be accepted." else if (remoteLocked) "Three wrong command PINs triggered a one-hour lockout. Your correct PIN can still cancel a pending warning." else if (testMode) "Received commands produce a dry run. Nothing is changed." else "Each command uses its own access checks. Factory reset needs separate PIN arming.", style = MaterialTheme.typography.bodyMedium, color = colors.primary)
+                    Text(if (!engineEnabled) "Command input is paused. No commands will be accepted." else if (remoteLocked) "Many wrong command PINs were received. For now only your trusted contact and known numbers are accepted. Your app PIN can still cancel a pending warning." else if (testMode) "Received commands produce a dry run. Nothing is changed." else if (readyForWipe) "Each command uses its own access checks. Factory reset needs separate arming." else "Something in Access is missing, so commands may not arrive or run.", style = MaterialTheme.typography.bodyMedium, color = colors.primary)
                 }
                 Spacer(Modifier.height(2.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -81,7 +84,7 @@ fun accessIcon(id: String) = when (id) {
         }
         item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { Text("Health checks", style = MaterialTheme.typography.titleLarge); TextButton(onPermissions) { Text("View all") } } }
         items(items, key = { it.id }) { item -> AccessCard(item, onFix) }
-        if (ready == required.size) item { GlassCard { CheckLine("All setup permissions granted"); Text("Review chosen folders and test mode in Commands. Input remains paused until you explicitly enable it with your PIN.", style = MaterialTheme.typography.bodyMedium) } }
+        if (ready == required.size) item { GlassCard { CheckLine("All setup permissions granted"); Text(if (!engineEnabled) "Review chosen folders and test mode in Commands. Input remains paused until you explicitly enable it with your app PIN." else if (testMode) "Input is enabled in test mode. Turn test mode off in Commands when you are ready for live commands." else "Input is enabled and live. Check in Commands that a command has reached this phone.", style = MaterialTheme.typography.bodyMedium) } }
         item {
             GlassCard {
                 Eyebrow("BEFORE YOU RELY ON IT")
@@ -138,22 +141,22 @@ fun accessIcon(id: String) = when (id) {
         item {
             GlassCard {
                 IconBadge(Icons.Rounded.Notifications)
-                Text("Notification access blocked?", style = MaterialTheme.typography.titleLarge)
-                Text("On Android 13+, a sideloaded app may need an extra approval. If Android marks notification access as restricted, open Settings → Apps → TextWipe → the three-dot menu → Allow restricted settings, and authenticate if asked.")
-                Text("Only do this if you choose to trust TextWipe with notification access. Then return to Permission centre. This optional input stays off until you enable it in TextWipe.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Access blocked by Android?", style = MaterialTheme.typography.titleLarge)
+                Text("Android holds back some access for apps installed from a file. From Android 13 that covers notification access, and from Android 15 also SMS and Device Admin. If Android says Restricted setting, open Settings → Apps → TextWipe → the three-dot menu → Allow restricted settings, and authenticate if asked. The menu item appears after the first refusal.")
+                Text("Only do this if you choose to trust TextWipe. Then return to Permission centre and tap Set up again.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(onAppSettings, Modifier.fillMaxWidth()) { Text("Open app info") }
             }
         }
         item {
             GlassCard {
                 Eyebrow("OWNER COMMANDS")
-                Text("A word. A space. Your PIN.", style = MaterialTheme.typography.titleLarge)
-                Text("LOCK 4821", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                Text("Example PIN only. Commands will ignore letter case, and a correct PIN will be accepted from any number. Never share your real PIN.", style = MaterialTheme.typography.bodyMedium)
+                Text("A word. A space. Your command PIN.", style = MaterialTheme.typography.titleLarge)
+                Text("LOCK 482196", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                Text("Example PIN only. Commands ignore letter case, and the right command PIN is accepted from any number. Your app PIN is separate: never text it.", style = MaterialTheme.typography.bodyMedium)
                 val commands = listOf("LOCK" to "Lock the screen", "RING" to "Sound a loud alarm, subject to Android sound controls", "LOCATE" to "Reply with a location map link", "WIPE" to "Overwrite once and delete chosen folders", "RESET" to "Request a device reset, subject to Android management access")
                 commands.forEach { (name, detail) -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) { Text(name, Modifier.width(64.dp), fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary); Text(detail, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium) } }
                 HorizontalDivider()
-                Text("Live commands require input enabled and test mode off. WIPE and RESET have a 15-second PIN-cancellable alarm. RESET also requires separate arming, supported management, usable GPS and radio acknowledgement of its location SMS. Three wrong remote PINs lock input for one hour and attempt an alert to your trusted contact.", style = MaterialTheme.typography.bodyMedium)
+                Text("Live commands require input enabled and test mode off. WIPE and RESET have a 15-second alarm that your app PIN cancels. RESET also requires separate arming, supported management, usable GPS and radio acknowledgement of its location SMS. Three wrong command PINs lock out that sender for one hour and attempt an alert to your trusted contact. A newer RING, WIPE or RESET replaces a ring that is still sounding.", style = MaterialTheme.typography.bodyMedium)
             }
         }
         item {
@@ -161,12 +164,13 @@ fun accessIcon(id: String) = when (id) {
                 Text("Important limits", style = MaterialTheme.typography.titleLarge)
                 Text("• Force stop blocks future receivers until the app is opened again. SMS may be delayed until the first phone unlock after restarting.")
                 Text("• Full-screen alarms depend on Android permission and lock-screen behaviour. A restart cannot make the app run while the phone is powered off.")
+                Text("• A chat message (RCS) is not an SMS. Ask senders to choose Send as SMS, or turn on Message notifications.")
                 Text("• RCS and WhatsApp notifications can hide message content and the sender's phone number. A direct SMS reply may be impossible.")
                 Text("• A single overwrite is best effort on flash storage. Private app folders and cloud copies are outside shared-folder access.")
-                Text("• Device Admin can be disabled in Android settings. Android 14+ full reset needs Device Owner provisioning. Portable public SD volumes block RESET; adopted-storage erasure is requested from Android. Factory Reset Protection may require the previously synced Google account.")
-                Text("• Command history is encrypted on this phone and capped at 300 events / 2 MiB. Sender numbers, outcomes and location results may be logged. PINs and message bodies are never saved. Notification triggers need visible recent message text from supported apps.")
+                Text("• Device Admin can be disabled in Android settings. Android 14+ full reset needs a one-time Device Owner setup. Portable public SD volumes block RESET; adopted-storage erasure is requested from Android. Factory Reset Protection may require the previously synced Google account.")
+                Text("• Command history is encrypted on this phone and capped at 300 events / 1 MB. Sender numbers, outcomes and location results may be logged. PINs and message bodies are never saved. Notification triggers need visible recent message text from supported apps.")
             }
         }
-        item { GlassCard { Eyebrow("BEFORE YOU ARM IT"); CheckLine("Choose a strong PIN and trusted contact"); Text("Preview commands, grant needed access, then test a dummy folder from a second phone.", style = MaterialTheme.typography.bodyMedium); Text("Keep your Google account credentials and signing recovery files safe.", style = MaterialTheme.typography.bodyMedium) } }
+        item { GlassCard { Eyebrow("BEFORE YOU ARM IT"); CheckLine("Choose a strong command PIN and a trusted contact"); Text("Preview commands, grant needed access, then test a dummy folder from a second phone.", style = MaterialTheme.typography.bodyMedium); Text("Keep your Google account name and password safe. They may be needed after a factory reset.", style = MaterialTheme.typography.bodyMedium) } }
     }
 }

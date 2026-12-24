@@ -17,7 +17,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** Authenticated, bounded, atomic records. Corruption is an error, never an empty log. */
-class EncryptedJsonFile(context: Context, name: String, private val alias: String, private val limit: Int = 16 * 1024 * 1024) {
+class EncryptedJsonFile(private val context: Context, name: String, private val alias: String, private val limit: Int = 16 * 1024 * 1024) {
     private val file = AtomicFile(File(context.noBackupFilesDir, name))
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -47,14 +47,31 @@ class EncryptedJsonFile(context: Context, name: String, private val alias: Strin
         cipher.updateAAD(alias.toByteArray())
         return JSONObject(String(cipher.doFinal(bytes, 16, bytes.size - 16), Charsets.UTF_8))
     }
+    /**
+     * For records the app can work without. One that cannot be read is moved aside, not deleted,
+     * and an empty record is used, so a damaged log never stops commands.
+     */
+    @Synchronized fun readOrSetAside(): Pair<JSONObject, Boolean> = try { read() to false } catch (_: Exception) {
+        val aside = File(file.baseFile.path + ".damaged")
+        runCatching { aside.delete(); file.baseFile.renameTo(aside) }
+        file.delete()
+        JSONObject() to true
+    }
     @Synchronized fun write(value: JSONObject) {
         val plain = value.toString().toByteArray(Charsets.UTF_8)
         check(plain.size + 32 <= limit) { "Encrypted record exceeds its size limit" }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()); updateAAD(alias.toByteArray()) }
         val encrypted = cipher.doFinal(plain)
+        try { store(cipher.iv, encrypted) } catch (error: Exception) {
+            // Storage may be full. Give up the reserve and try once more.
+            if (!StorageReserve.release(context)) throw error
+            store(cipher.iv, encrypted)
+        }
+    }
+    private fun store(iv: ByteArray, encrypted: ByteArray) {
         val stream = file.startWrite()
         try {
-            stream.write(byteArrayOf(84, 87, 50, 0)); stream.write(cipher.iv); stream.write(encrypted)
+            stream.write(byteArrayOf(84, 87, 50, 0)); stream.write(iv); stream.write(encrypted)
             file.finishWrite(stream)
         } catch (error: Exception) { file.failWrite(stream); throw error }
     }

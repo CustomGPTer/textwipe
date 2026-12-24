@@ -37,14 +37,23 @@
         android:requestLegacyExternalStorage="true"
         tools:targetApi="s">
         <meta-data android:name="author" android:value="Jonathan Jackson" />
-        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+        <!-- Turning the phone must not lock the app or lose what is being typed, so the screens redraw in place. -->
+        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|keyboard|keyboardHidden|navigation|touchscreen|locale|layoutDirection|mcc|mnc|colorMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".platform.WipeCountdownActivity" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTop" />
-        <service android:name=".platform.FolderWipeService" android:exported="false" android:foregroundServiceType="dataSync|location" />
+        <activity android:name=".platform.WipeCountdownActivity" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTop"
+            android:showWhenLocked="true" android:turnScreenOn="true" android:windowSoftInputMode="adjustResize|stateAlwaysVisible"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|fontScale|uiMode|keyboard|keyboardHidden|navigation|touchscreen|locale|layoutDirection|mcc|mnc|colorMode" />
+        <service android:name=".platform.FolderWipeService" android:exported="false" android:foregroundServiceType="dataSync|specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Owner-authorised erasure of chosen folders after a PIN-cancellable warning, including after a restart" />
+        </service>
+        <service android:name=".platform.ReplyService" android:exported="false" android:foregroundServiceType="specialUse|location">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Finds the phone by GPS and texts the answer to an owner-authorised offline SMS command" />
+        </service>
         <service android:name=".platform.ActionService" android:exported="false" android:foregroundServiceType="specialUse|mediaPlayback|location">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Owner-authorised offline SMS recovery commands and PIN-cancellable reset warning" />
         </service>
@@ -58,7 +67,7 @@
             <intent-filter><action android:name="android.app.action.DEVICE_ADMIN_ENABLED" /></intent-filter>
         </receiver>
         <receiver android:name=".platform.BootReceiver" android:exported="false" android:directBootAware="true">
-            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" /><action android:name="android.intent.action.USER_UNLOCKED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
         </receiver>
         <service android:name=".platform.MessageAccessService" android:label="@string/notification_service_name" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>

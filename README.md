@@ -33,20 +33,21 @@ Without the signing files the build is left unsigned. The last line compares you
 
 ## About TextWipe
 
-Text your own phone a command word and your PIN to lock it, ring it at full volume, get a GPS map link back, wipe the folders you chose or factory reset it, each behind a 15-second warning you can cancel. No internet permission, no account, nothing leaves the phone except the texts.
+Text your own phone a command word and your command PIN to lock it, ring it at full volume, get a GPS map link back, wipe the folders you chose or factory reset it, each behind a 15-second warning you can cancel. No internet permission, no account, nothing leaves the phone except the texts.
 
 ### Five commands
 
 - **LOCK:** Locks the screen straight away and texts back where the phone is.
-- **RING:** Full alarm volume for up to five minutes, even on silent. Your PIN stops it.
+- **RING:** Full alarm volume for up to five minutes, even on silent. Your app PIN stops it.
 - **LOCATE:** A satellite GPS fix with its accuracy and age, sent back as a map link.
-- **WIPE and RESET:** Wipe only the folders you chose, or ask Android for a full factory reset where the phone allows it.
+- **WIPE and RESET:** Wipe only the folders you chose, or ask Android for a full factory reset where the phone allows it. Android 14 and later needs a [one-time setup](TextWipe/FACTORY_RESET.md) for RESET.
 
 ### Built to be safe
 
-- **15-second warning:** A loud on-screen alarm before any wipe or reset, cancelled by your PIN.
+- **15-second warning:** A loud on-screen alarm before any wipe or reset, cancelled by your app PIN.
+- **Two PINs:** The command PIN goes in the text. The app PIN is private, so whoever has the phone cannot read the text and cancel the wipe.
 - **Test mode:** Every command a dry run: no alarm, no GPS, no texts and nothing deleted.
-- **Wrong-PIN lockout:** Three wrong PINs lock remote input for an hour and text your trusted contact.
+- **Wrong-PIN lockout:** Three wrong PINs lock out that sender for an hour and text your trusted contact.
 - **Nothing chosen for you:** No folders are picked until you pick them, and RESET has its own switch.
 
 ### Private
@@ -54,7 +55,7 @@ Text your own phone a command word and your PIN to lock it, ring it at full volu
 - **No internet permission:** TextWipe cannot go online. Replies are ordinary texts.
 - **Encrypted on the phone:** Settings, history and pending commands, with keys in the phone's secure hardware.
 - **No PIN or message kept:** PINs are stored only as a salted hash and message text is never saved.
-- **Locked app:** PIN or fingerprint to open it, and it locks again when you leave it.
+- **Locked app:** App PIN or fingerprint to open it, and it locks again when you leave it.
 
 ### Optional extras
 

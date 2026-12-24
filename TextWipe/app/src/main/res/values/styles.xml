@@ -7,8 +7,5 @@
         <item name="android:windowBackground">#090D16</item>
         <item name="android:colorAccent">#FFBA70</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
-        <item name="android:windowSplashScreenBackground">#090D16</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_shield</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">#121C2D</item>
     </style>
 </resources>

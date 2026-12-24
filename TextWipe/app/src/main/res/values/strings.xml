@@ -1,5 +1,5 @@
 <resources>
     <string name="app_name">TextWipe</string>
     <string name="notification_service_name">TextWipe message access</string>
-    <string name="admin_warning">TextWipe protection will be unavailable when Device Admin is disabled. The TextWipe in-app removal flow requires your PIN. Android system settings can remove Device Admin independently.</string>
+    <string name="admin_warning">TextWipe protection will be unavailable when Device Admin is disabled. The TextWipe in-app removal flow requires your app PIN. Android system settings can remove Device Admin independently.</string>
 </resources>

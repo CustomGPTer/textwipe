@@ -61,7 +61,7 @@ class VisualSmokeTest {
         val items = listOf(AccessItem("sms", "Receive SMS", "Command delivery · Stage 2", "Consent", false), AccessItem("reply", "Send SMS replies", "Stage 3", "Consent", true))
         compose.setContent { TextWipeTheme { Scaffold(bottomBar = { TextWipeNavigationBar(0) {} }) { padding -> Column(Modifier.padding(padding)) { Dashboard(items, {}, {}, {}) } } } }
         compose.onNodeWithText("INPUT PAUSED").assertIsDisplayed()
-        compose.onNodeWithText("Remote input is paused. No commands will be accepted.").assertIsDisplayed()
+        compose.onNodeWithText("Command input is paused. No commands will be accepted.").assertIsDisplayed()
         compose.onNodeWithText("Commands").assertIsDisplayed()
         capture("dashboard-dark")
     }
@@ -88,6 +88,6 @@ class VisualSmokeTest {
         val items = listOf(AccessItem("sms", "Receive SMS", "Command input", "Consent", true))
         compose.setContent { TextWipeTheme { Surface(Modifier.fillMaxSize()) { Dashboard(items, {}, {}, {}, engineEnabled = true, testMode = false, readyForWipe = true, remoteLocked = true) } } }
         compose.onNodeWithText("INPUT LOCKED").assertIsDisplayed()
-        compose.onNodeWithText("Remote PIN lockout.").assertIsDisplayed()
+        compose.onNodeWithText("Slowed after wrong PINs.").assertIsDisplayed()
     }
 }

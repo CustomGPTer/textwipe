@@ -97,10 +97,60 @@ class FolderWiperTest {
         assertThrows(IllegalArgumentException::class.java) { wiper.execute(bad, { false }) }
         assertArrayEquals(byteArrayOf(7), Files.readAllBytes(keep)); assertTrue(Files.exists(file))
     }
-    @Test fun scanLimitFailsBeforeAnyOverwrite() {
-        val file = Files.write(chosen.resolve("a"), byteArrayOf(5))
-        Files.write(chosen.resolve("b"), byteArrayOf(6))
-        assertThrows(IllegalStateException::class.java) { FolderWiper(safety, 1).scan(listOf(chosen.toString())) }
-        assertArrayEquals(byteArrayOf(5), Files.readAllBytes(file))
+    @Test fun moreFilesThanOneBatchAreAllErased() {
+        repeat(7) { Files.write(chosen.resolve("f$it"), byteArrayOf(5)) }
+        val wiper = FolderWiper(safety, 3); val paths = listOf(chosen.toString()); val plan = wiper.scan(paths)
+        assertEquals(3, plan.files.size); assertEquals(4, plan.more); assertEquals(7, plan.total); assertEquals(7L, plan.bytes)
+        val seen = mutableListOf<Int>()
+        val result = wiper.wipeAll(paths, plan, { false }) { files, _ -> seen += files }
+        assertEquals(7, result.deleted); assertEquals((1..7).toList(), seen); assertEquals(0L, Files.list(chosen).use { it.count() })
+    }
+    @Test fun filesThatCannotBeErasedDoNotHoldUpLaterBatches() {
+        val keep = Files.write(outside.resolve("shared"), byteArrayOf(1))
+        repeat(2) { Files.createLink(chosen.resolve("a-linked$it"), keep) }
+        repeat(6) { Files.write(chosen.resolve("f$it"), byteArrayOf(5)) }
+        val wiper = FolderWiper(safety, 2); val paths = listOf(chosen.toString()); val plan = wiper.scan(paths)
+        Files.write(chosen.resolve(plan.files.first().relative), byteArrayOf(1, 2, 3))
+        val result = wiper.wipeAll(paths, plan, { false })
+        assertEquals(5, result.deleted); assertEquals("two links and one changed file", 3, result.skipped); assertFalse(result.stopped)
+        assertArrayEquals(byteArrayOf(1), Files.readAllBytes(keep))
+    }
+    @Test fun aMissingFolderIsReportedAndTheOthersAreErased() {
+        val file = Files.write(chosen.resolve("photo"), byteArrayOf(1))
+        val gone = volume.resolve("Gone")
+        val wiper = FolderWiper(safety); val paths = listOf(gone.toString(), chosen.toString()); val plan = wiper.scan(paths)
+        assertEquals(1, plan.files.size); assertTrue(plan.problems.single().contains("Gone"))
+        val result = wiper.wipeAll(paths, plan, { false })
+        assertEquals(1, result.deleted); assertFalse(Files.exists(file)); assertTrue(result.notes.any { it.contains("Gone") })
+        assertThrows(IllegalStateException::class.java) { wiper.scan(listOf(gone.toString())) }
+    }
+    @Test fun aFolderRemovedAfterTheScanDoesNotStopTheOthers() {
+        val first = Files.createDirectory(volume.resolve("First")); Files.write(first.resolve("a"), byteArrayOf(1))
+        val file = Files.write(chosen.resolve("b"), byteArrayOf(1))
+        val wiper = FolderWiper(safety); val paths = listOf(first.toString(), chosen.toString()); val plan = wiper.scan(paths)
+        Files.delete(first.resolve("a")); Files.delete(first)
+        val result = wiper.wipeAll(paths, plan, { false })
+        assertEquals(1, result.deleted); assertEquals(1, result.failed); assertFalse(Files.exists(file))
+    }
+    @Test fun filesThatComeAndGoWhileListingDoNotStopTheWipe() {
+        repeat(1500) { Files.write(chosen.resolve("keep$it"), byteArrayOf(1)) }
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        val busy = Thread { var i = 0; while (!stop.get()) { runCatching { Files.write(chosen.resolve("tmp${i % 300}.part"), byteArrayOf(1)) }; runCatching { Files.delete(chosen.resolve("tmp${(i + 150) % 300}.part")) }; i++ } }.apply { start() }
+        val wiper = FolderWiper(safety); val paths = listOf(chosen.toString())
+        try { repeat(8) { assertTrue(wiper.scan(paths).files.size >= 1500) } ; val result = wiper.wipeAll(paths, wiper.scan(paths), { false }); assertTrue(result.deleted >= 1500) }
+        finally { stop.set(true); busy.join() }
+        assertEquals(0, Files.list(chosen).use { all -> all.filter { it.fileName.toString().startsWith("keep") }.count() }.toInt())
+    }
+    @Test fun aMemoryCardThatRenumbersItsFilesIsStillErased() {
+        val card = Files.createTempDirectory("textwipe-test-card-").toRealPath()
+        try {
+            val folder = Files.createDirectory(card.resolve("DCIM")); val file = Files.write(folder.resolve("p"), byteArrayOf(1))
+            fun renumber(plan: WipePlan) = plan.copy(roots = plan.roots.map { it.copy(key = "(dev=1,ino=1)") }, files = plan.files.map { it.copy(key = "(dev=1,ino=2)") })
+            val asCard = FolderWiper(FolderSafety(listOf(volume, card)))
+            val asPhone = FolderWiper(FolderSafety(listOf(card)))
+            assertEquals("the phone's own storage keeps strict identity checks", 0, asPhone.execute(renumber(asPhone.scan(listOf(folder.toString()))), { false }).deleted)
+            assertTrue(Files.exists(file))
+            assertEquals(1, asCard.execute(renumber(asCard.scan(listOf(folder.toString()))), { false }).deleted)
+        } finally { Files.walk(card).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) } } }
     }
 }

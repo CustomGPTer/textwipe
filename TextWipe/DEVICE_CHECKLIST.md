@@ -1,32 +1,36 @@
 # TextWipe — phone acceptance checklist
 
 Author: Jonathan Jackson  
-Release: 1.0.1 (103), Android 10–16.  
+Release: 1.1.0 (107), Android 10–16.  
 **These are pending manual checks, not a record of tests already performed.**
 
 Use a second phone, reserved dummy files, and a spare test device for any reset.
 Never test RESET on a phone containing personal data or an unknown Google account.
 
-1. Update over Stage 1/2 using the release APK without uninstalling. Confirm original
-   PIN, theme, contact, folders/history remain, while input is paused, test mode on,
-   notification input off and RESET consent off. An old pending job must not run.
+1. Update over 1.0.4 using the release APK without uninstalling. Confirm the theme,
+   contact, folders, history and live input remain and RESET is off. Unlock with the
+   old PIN, choose an app PIN, and confirm the old PIN no longer unlocks or cancels
+   but still works in a text.
 1a. On an ordinary phone without Device Admin enabled, unlock and open Overview,
     Access and Commands. These must show setup requirements without closing. Repeat
     after revoking ordinary Device Admin in Android settings. Unavailable shared
     storage must report not ready rather than crash.
 2. Inspect opening animation, onboarding, dark/light/system themes, text scaling,
    TalkBack and the flat full-width five-tab bar in gesture and three-button modes.
-3. Check PIN/strong biometric unlock, background locking, change-PIN flow and fresh
-   PIN for sensitive controls. Changing PIN pauses input and clears reset consent.
+3. Check PIN/strong biometric unlock, background locking and both change-PIN flows.
+   Changing the command PIN pauses input and clears reset consent; changing the app
+   PIN does not. Turn the phone in every screen: nothing locks or is lost.
 4. Open every Access consent explanation and Android setting. Return and confirm
-   ticks refresh. On Android 13+ review restricted notification settings explicitly.
+   ticks refresh. On Android 13+ (notifications) and 15+ (SMS, Device Admin) go through
+   Allow restricted settings explicitly.
 5. Configure default SMS SIM, trusted contact, battery exemption, Unrestricted battery
    and Samsung Never sleeping apps. Exercise dual-SIM/no-SIM and denied permissions.
 6. With test mode on, send all five commands with the correct PIN. Confirm only dry
    runs in History: no ring, volume, GPS access, outgoing SMS, lock, reset or deletion.
-7. Send wrong PIN three times in test mode. Confirm one-hour remote lockout and a
-   logged would-send alert, without a transmitted SMS. Duplicate SMS/notification
-   delivery must count once. Correct cancellation PIN must still work.
+7. Send wrong PIN three times in test mode. Confirm that number is locked
+   out for an hour while another number still works, and a logged would-send alert
+   without a transmitted SMS. Duplicate SMS/notification delivery must count once.
+   The app PIN must still cancel.
 8. In live mode repeat the three-failure test. Confirm one trusted-contact SMS attempt,
    no repeated alert during lockout, and honest radio failure/timeout logging. The
    alert cannot prove delivery. Wrong messages never expose their PIN in History.

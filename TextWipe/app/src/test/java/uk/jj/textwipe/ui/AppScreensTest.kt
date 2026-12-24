@@ -99,7 +99,7 @@ class AppScreensTest {
         shadowOf(app).grantPermissions(Manifest.permission.RECEIVE_SMS, Manifest.permission.SEND_SMS, Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_BACKGROUND_LOCATION, Manifest.permission.POST_NOTIFICATIONS)
         val repo = CommandRepository.get(app)
-        repo.settings.finishOnboarding(pin)
+        repo.settings.finishOnboarding(pin, "730264")
         val volume = Environment.getExternalStorageDirectory().apply { mkdirs() }.canonicalFile
         val roots = listOf("DCIM", "Download", "Documents").map { File(volume, it).apply { mkdirs() }.canonicalFile.path }
         repo.settings.saveRoots(JSONArray(roots).toString())
@@ -122,7 +122,7 @@ class AppScreensTest {
     @Test fun screens() {
         runCatching { compose.waitUntil(10_000) { compose.onAllNodesWithText("Unlock TextWipe").fetchSemanticsNodes().isNotEmpty() } }.onFailure { println(runCatching { compose.onRoot(useUnmergedTree = true).printToString() }.getOrElse { e -> "no root: $e" }); throw it }
         capture("20_unlock")
-        compose.onNodeWithText("Your PIN").performTextInput(pin)
+        compose.onNodeWithText("Your app PIN").performTextInput(pin)
         compose.onNodeWithText("Unlock TextWipe").performClick()
         compose.waitUntil(30_000) { compose.onAllNodesWithText("Permission readiness").fetchSemanticsNodes().isNotEmpty() }
         capture("10_overview")

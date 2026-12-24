@@ -21,13 +21,30 @@ class CommandParserTest {
     }
     @Test fun remoteLockoutAndReplayCacheAreSeparateAndBounded() {
         var guard = RemoteGuard()
-        repeat(3) { guard = guard.failed(1000L) }
-        assertTrue(guard.attempts.blocked(1001))
-        assertFalse(guard.success().attempts.blocked(1001))
+        val stranger = SenderKey.of("+447700900987"); val owner = SenderKey.of("+447700900123")
+        repeat(3) { guard = guard.failed(stranger, 1000L) }
+        assertTrue(guard.blockedUntil(stranger, 1001, null) > 1001)
+        assertEquals("one stranger must not lock out the owner", 0L, guard.blockedUntil(owner, 1001, null))
+        assertEquals(1, guard.lockedSenders(1001))
+        assertEquals(0L, guard.success(stranger).blockedUntil(stranger, 1001, null))
         repeat(400) { guard = guard.remember("$it") }
         assertEquals(256, guard.fingerprints.size)
         assertTrue("399" in guard.fingerprints)
         assertFalse("0" in guard.fingerprints)
+    }
+    @Test fun guessingFromManyNumbersIsSlowedWithoutShuttingOutKnownSenders() {
+        var guard = RemoteGuard().success(SenderKey.of("+447700900123"))
+        repeat(10) { guard = guard.failed(SenderKey.of("+4477009100%02d".format(it)), 5_000L + it) }
+        val now = 6_000L
+        assertTrue(guard.blockedUntil(SenderKey.of("+447700920000"), now, null) > now)
+        assertEquals(0L, guard.blockedUntil(SenderKey.of("07700900123"), now, null))
+        assertEquals(0L, guard.blockedUntil(SenderKey.of("+447700900555"), now, SenderKey.of("07700 900555")))
+        assertEquals("the limit eases after an hour", 0L, guard.blockedUntil(SenderKey.of("+447700920000"), 5_000L + RemoteGuard.HOUR, null))
+    }
+    @Test fun oneNumberWrittenTwoWaysIsOneSender() {
+        assertEquals(SenderKey.of("+447700900123"), SenderKey.of("07700 900123"))
+        assertNotEquals(SenderKey.of("+447700900123"), SenderKey.of("+447700900124"))
+        assertNotEquals(SenderKey.of("Mum"), SenderKey.of("Dad"))
     }
     @Test fun everyPreviewStatesAReadOnlyStageBoundary() {
         Command.entries.forEach { assertTrue(PreviewSteps.forCommand(it).isNotEmpty()) }

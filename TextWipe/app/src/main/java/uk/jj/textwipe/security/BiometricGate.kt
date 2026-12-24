@@ -40,14 +40,17 @@ class BiometricGate(private val activity: FragmentActivity) {
                     try {
                         requireNotNull(result.cryptoObject?.cipher).doFinal("unlock".toByteArray())
                         success()
-                    } catch (_: Exception) { error("Biometric key unavailable. Unlock with your PIN and enable biometrics again.") }
+                    } catch (_: Exception) { error("Biometric key unavailable. Unlock with your app PIN and enable biometrics again.") }
                 }
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { error(errString.toString()) }
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    // Choosing Use PIN or closing the prompt is not an error.
+                    if (errorCode !in setOf(BiometricPrompt.ERROR_NEGATIVE_BUTTON, BiometricPrompt.ERROR_USER_CANCELED, BiometricPrompt.ERROR_CANCELED)) error(errString.toString())
+                }
             })
             prompt.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(if (enroll) "Enable biometric access" else "Unlock TextWipe")
                 .setSubtitle("Use your fingerprint or another strong biometric")
                 .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
                 .setNegativeButtonText("Use PIN").build(), BiometricPrompt.CryptoObject(cipher))
-        } catch (_: Exception) { error("Biometric access needs to be set up again. Use your PIN.") }
+        } catch (_: Exception) { error("Biometric access needs to be set up again. Use your app PIN.") }
     }
 }

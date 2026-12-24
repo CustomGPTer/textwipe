@@ -14,6 +14,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,9 +40,15 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -105,7 +113,7 @@ import kotlin.math.sin
     val color = if (good) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
     Row(Modifier.background(color.copy(alpha = 0.10f), CircleShape).border(1.dp, color.copy(alpha = 0.25f), CircleShape).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         Box(Modifier.size(5.dp).background(color, CircleShape))
-        Text(text, style = MaterialTheme.typography.labelSmall, color = color)
+        Text(text, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, softWrap = false)
     }
 }
 
@@ -128,6 +136,14 @@ import kotlin.math.sin
     }
 }
 
+/** The whole row is the switch, so a screen reader speaks the title with it and any part can be tapped. */
+@Composable fun ToggleRow(title: String, detail: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Switch(checked, null, enabled = enabled)
+    }
+}
+
 @Composable fun CheckLine(text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.Check, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.secondary)
@@ -142,8 +158,12 @@ import kotlin.math.sin
 @Composable fun TextWipeNavigationBar(selected: Int, onSelect: (Int) -> Unit) {
     val labels = listOf("Overview", "Commands", "History", "Access", "Settings")
     val icons = listOf(Icons.Rounded.Shield, Icons.Rounded.Terminal, Icons.Rounded.History, Icons.Rounded.VerifiedUser, Icons.Rounded.Settings)
+    // Five labels share the width, so large text grows only as far as each still fits on one line.
+    val density = LocalDensity.current
+    val roomy = (LocalWindowInfo.current.containerSize.width / density.density / 320f).coerceIn(1f, 1.3f)
+    val labelDensity = Density(density.density, density.fontScale.coerceAtMost(roomy))
     NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp, windowInsets = WindowInsets.navigationBars) {
-        labels.forEachIndexed { index, label -> NavigationBarItem(selected = selected == index, onClick = { onSelect(index) }, icon = { Icon(icons[index], null) }, label = { Text(label) }, alwaysShowLabel = true,
+        labels.forEachIndexed { index, label -> NavigationBarItem(selected = selected == index, onClick = { onSelect(index) }, icon = { Icon(icons[index], null) }, label = { CompositionLocalProvider(LocalDensity provides labelDensity) { Text(label, fontSize = 11.sp, letterSpacing = 0.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible) } }, alwaysShowLabel = true,
             colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer, selectedIconColor = MaterialTheme.colorScheme.primary, selectedTextColor = MaterialTheme.colorScheme.primary)) }
     }
 }

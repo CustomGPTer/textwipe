@@ -8,14 +8,14 @@ TextWipe has no internet permission. Commands arrive as text messages and replie
 
 ## How commands are protected
 
-- Every command needs your PIN. PINs are stored only as a salted hash, and message text is never saved.
-- Three wrong PINs lock remote commands for an hour and text your trusted contact.
-- Before any wipe or reset there is a loud 15-second warning that your PIN cancels. Test mode runs every command as a dry run.
-- Only the folders you choose are wiped. A full factory reset has its own switch and uses Android's device admin.
+- There are two PINs. The **command PIN** goes in the text, so anyone holding the phone may see it. The **app PIN** is never texted: it opens TextWipe, changes settings and cancels a warning. PINs are stored only as salted hashes, and message text is never saved.
+- Three wrong command PINs lock out that sender for an hour and text your trusted contact. Other senders still work. Guessing from many numbers is slowed as well.
+- Before any wipe or reset there is a loud 15-second warning that your app PIN cancels. Wrong PINs there make the next try wait, up to 15 seconds. Test mode runs every command as a dry run.
+- Only the folders you choose are wiped. A full factory reset has its own switch and uses Android's device admin, or [Device Owner](TextWipe/FACTORY_RESET.md) on Android 14 and later.
 
 ## What TextWipe keeps
 
-Settings, history and pending commands are encrypted with AES-GCM using keys held in Android Keystore. A PIN or fingerprint is needed to open the app, and Android backup is switched off.
+Settings, history and pending commands are encrypted with AES-GCM using keys held in Android Keystore. The app PIN or a fingerprint is needed to open the app, and Android backup is switched off.
 
 ## Permissions
 
@@ -23,7 +23,7 @@ Text messages (receive commands, send replies), location (LOCATE and LOCK replie
 
 ## Check the APK matches this code
 
-Every release is checked automatically: the **Verify release** workflow builds TextWipe from this source and compares every file inside the published APK with its own build. The only files allowed to differ are the signature files, which only the original signing key can make, and Android's start-up speed hints in `assets/dexopt/`, which the build tools write slightly differently on each machine. You can run the same check yourself with `.github/verify_apk.py`.
+Every release is checked automatically: the **Verify release** workflow builds TextWipe from this source and compares every file inside the published APK with its own build. It also runs the automated tests and lint. The only files allowed to differ are the signature files, which only the original signing key can make, and Android's start-up speed hints in `assets/dexopt/`, which the build tools write slightly differently on each machine. You can run the same check yourself with `.github/verify_apk.py`.
 
 ## Reporting a problem
 

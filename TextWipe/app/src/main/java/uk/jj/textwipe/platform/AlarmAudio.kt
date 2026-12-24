@@ -13,6 +13,17 @@ import uk.jj.textwipe.R
 class AlarmAudio {
     private var player: MediaPlayer? = null
     private var oldVolume = -1
+    /** False until a sound has really started, when this object knows which volume to put back. */
+    @Volatile var started = false; private set
+    companion object {
+        /** Puts the alarm volume back, unless the owner has changed it since TextWipe raised it. */
+        fun restoreLevel(context: Context, old: Int) {
+            if (old >= 0) runCatching {
+                val audio = context.getSystemService(AudioManager::class.java)
+                if (audio.getStreamVolume(AudioManager.STREAM_ALARM) == audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)) audio.setStreamVolume(AudioManager.STREAM_ALARM, old, 0)
+            }
+        }
+    }
     @Synchronized fun start(context: Context, old: Int, permitted: () -> Boolean) {
         check(permitted()) { "Command stopped" }
         check(player == null) { "Alarm already active" }
@@ -26,7 +37,7 @@ class AlarmAudio {
             check(permitted()) { "Command stopped during alarm preparation" }
             oldVolume = old
             audio.setStreamVolume(AudioManager.STREAM_ALARM, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
-            next.start(); player = next
+            next.start(); player = next; started = true
         } catch (error: Exception) { next.release(); restore(context); throw error }
     }
     @Synchronized fun stop(context: Context) {
@@ -35,9 +46,6 @@ class AlarmAudio {
     }
     private fun restore(context: Context) {
         val old = oldVolume; oldVolume = -1
-        if (old >= 0) runCatching {
-            val audio = context.getSystemService(AudioManager::class.java)
-            if (audio.getStreamVolume(AudioManager.STREAM_ALARM) == audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)) audio.setStreamVolume(AudioManager.STREAM_ALARM, old, 0)
-        }
+        restoreLevel(context, old)
     }
 }

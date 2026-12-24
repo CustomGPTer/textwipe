@@ -13,8 +13,10 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
 import android.os.UserManager
 import android.os.storage.StorageManager
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import uk.jj.textwipe.engine.*
 
@@ -40,25 +42,48 @@ object CommandCapabilities {
         ResetRoute.UNAVAILABLE
     }
     fun portableCardPresent(context: Context) = context.getSystemService(StorageManager::class.java).storageVolumes.any { it.isRemovable && !it.isPrimary && !it.isEmulated }
-    fun blockers(context: Context, repo: CommandRepository, command: Command): List<String> {
-        val result = WipeScheduler.commonBlockers(context, command in setOf(Command.WIPE, Command.RESET, Command.RING)).toMutableList()
+    /** Android says it has started before shared storage is there, so folders may still be on their way. */
+    fun justStarted() = SystemClock.elapsedRealtime() < 5 * 60_000L
+    fun listenerGranted(context: Context) = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+    fun adminActive(context: Context) = context.getSystemService(DevicePolicyManager::class.java).isAdminActive(ComponentName(context, TextWipeAdmin::class.java))
+    /** What stops [command] from working at all. LOCK and LOCATE need no alarm, so they do not wait for alarm access. */
+    fun blockers(context: Context, repo: CommandRepository, command: Command, subscription: Int = -1): List<String> {
+        val messageAccess = repo.settings.bool("messageAccess")
+        val result = (if (command in setOf(Command.LOCK, Command.LOCATE)) WipeScheduler.inputBlockers(context, messageAccess) else WipeScheduler.commonBlockers(context, true, messageAccess)).toMutableList()
         when (command) {
             Command.WIPE -> {
-                if (repo.roots().isEmpty()) result += "Select at least one shared folder."
+                val chosen = repo.roots()
+                if (chosen.isEmpty()) result += "Select at least one shared folder."
                 if (!repo.storageGranted()) result += "Grant shared-folder access."
+                else if (chosen.isNotEmpty() && !justStarted() && repo.missingRoots().size == chosen.size) result += "None of the chosen folders is available. Choose the folders again."
             }
-            Command.LOCK -> if (!context.getSystemService(DevicePolicyManager::class.java).isAdminActive(ComponentName(context, TextWipeAdmin::class.java))) result += "Enable Device Admin to lock the screen."
-            Command.LOCATE -> if (!locationAllowed(context)) result += "Grant precise and background location, and turn Location on."
+            Command.LOCK -> if (!adminActive(context)) result += "Enable Device Admin to lock the screen."
+            Command.LOCATE -> {
+                if (!locationAllowed(context)) result += "Grant precise and background location, and turn Location on."
+                result += replyBlockers(context, subscription, "LOCATE")
+            }
             Command.RING -> if (context.getSystemService(android.media.AudioManager::class.java).isVolumeFixed) result += "This device does not allow alarm volume control."
             Command.RESET -> {
-                if (!repo.settings.bool("resetConsent")) result += "Arm factory reset separately with your PIN."
-                if (resetRoute(context) == ResetRoute.UNAVAILABLE) result += "Reset unavailable: Android 14+ requires Device Owner provisioning; older Android requires primary-user wipe-capable Device Admin."
+                if (!repo.settings.bool("resetConsent")) result += "Arm factory reset separately with your app PIN."
+                if (resetRoute(context) == ResetRoute.UNAVAILABLE) result += if (Build.VERSION.SDK_INT >= 34) "Reset unavailable: Android 14 and later needs the one-time Device Owner setup. See Access, Factory reset capability." else "Reset unavailable: enable Device Admin for the phone's main user."
                 if (portableCardPresent(context)) result += "Remove and separately erase the portable SD card. Android cannot guarantee its erasure; RESET is blocked while a removable public volume is present."
                 if (!locationAllowed(context)) result += "A location fix must be available before RESET: grant precise/background location and turn Location on."
-                if (!has(context, Manifest.permission.SEND_SMS)) result += "Allow SMS sending before RESET."
+                result += replyBlockers(context, subscription, "RESET")
             }
         }
         return result.distinct()
+    }
+    private fun replyBlockers(context: Context, subscription: Int, command: String): List<String> = when {
+        !has(context, Manifest.permission.SEND_SMS) -> listOf("Allow Send SMS replies. $command answers by text.")
+        SmsReplies.simFor(subscription) == null -> listOf("No active SIM. $command answers by text.")
+        else -> emptyList()
+    }
+    /** Things that do not stop a command but that the owner should know about before relying on it. */
+    fun warnings(context: Context, repo: CommandRepository, command: Command): List<String> {
+        val result = mutableListOf<String>()
+        if (command == Command.WIPE && repo.storageGranted()) repo.missingRoots().let { gone -> if (gone.isNotEmpty() && gone.size < repo.roots().size) result += "Not found now, so they would be passed over: ${gone.joinToString { it.substringAfterLast('/') }}." }
+        if (command in setOf(Command.LOCK, Command.RING, Command.WIPE) && !has(context, Manifest.permission.SEND_SMS)) result += "This works, but TextWipe cannot text back. Allow Send SMS replies."
+        return result
     }
     fun alarmsAllowed(context: Context): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java)

@@ -18,8 +18,8 @@ android {
         applicationId = "uk.jj.textwipe"
         minSdk = 29
         targetSdk = 36
-        versionCode = 106
-        versionName = "1.0.4"
+        versionCode = 107
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {

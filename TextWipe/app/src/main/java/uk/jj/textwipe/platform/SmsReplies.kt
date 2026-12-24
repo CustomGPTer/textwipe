@@ -29,24 +29,38 @@ object SmsReplies {
     }
     private val waiting = ConcurrentHashMap<String, Ticket>()
     private val alerts = ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, ArrayBlockingQueue(8))
-    fun alert(context: Context, target: String, dryRun: Boolean) {
+    /** Warns the trusted contact that somebody is guessing the command PIN. */
+    fun alert(context: Context, target: String, sender: String, dryRun: Boolean) {
         val app = context.applicationContext
-        if (dryRun) { CommandRepository.get(app).record("SECURITY", "SYSTEM", "Trusted contact", "DRY RUN", "Would alert the configured trusted contact about a one-hour remote PIN lockout. No SMS sent."); return }
-        runCatching { alerts.execute { runCatching { send(app, target, "TextWipe: three invalid command PINs. Remote input is locked for one hour. Open TextWipe to review the encrypted log.", "SECURITY") { false } } } }
+        val repo = CommandRepository.get(app)
+        if (target.isBlank()) { repo.record("SECURITY", "SYSTEM", "Phone", "NO TRUSTED CONTACT", "Too many wrong command PINs were received. No trusted contact is set, so nobody was alerted."); return }
+        if (dryRun) { repo.record("SECURITY", "SYSTEM", "Trusted contact", "DRY RUN", "Would alert the trusted contact about repeated wrong command PINs. No SMS sent."); return }
+        // A display name comes from the sender, so only a real number is passed on.
+        val from = ReplyAddress.fromSms(sender)?.let { "from $it" } ?: "in a message"
+        runCatching { alerts.execute { runCatching { send(app, target, "TextWipe: too many wrong command PINs were sent to this phone, the last $from. That sender is locked out for one hour. Open TextWipe to review the encrypted log.", "SECURITY") { false } } } }
     }
-    fun replyLater(context: Context, target: String?, text: String, command: String) {
+    fun replyLater(context: Context, target: String?, text: String, command: String, subscription: Int = -1) {
         val app = context.applicationContext
-        runCatching { alerts.execute { runCatching { send(app, target, text, command) { false } } } }
+        runCatching { alerts.execute { runCatching { send(app, target, text, command, subscription) { false } } } }
+    }
+    /**
+     * The SIM that received the command, or else the phone's own choice. A dual-SIM phone set to
+     * ask every time has no default SMS SIM, but one of the others still works.
+     */
+    fun simFor(received: Int): Int? {
+        val choices = listOfNotNull(received, SubscriptionManager.getDefaultSmsSubscriptionId(), SubscriptionManager.getDefaultSubscriptionId(),
+            if (Build.VERSION.SDK_INT >= 30) SubscriptionManager.getActiveDataSubscriptionId() else null, SubscriptionManager.getDefaultDataSubscriptionId())
+            .filter { SubscriptionManager.isValidSubscriptionId(it) }.distinct()
+        return choices.firstOrNull { runCatching { SubscriptionManager.getSlotIndex(it) >= 0 }.getOrDefault(false) } ?: choices.firstOrNull()
     }
     @Suppress("DEPRECATION")
-    private fun manager(context: Context): SmsManager {
+    private fun manager(context: Context, received: Int): SmsManager {
         check(CommandCapabilities.has(context, Manifest.permission.SEND_SMS)) { "Send SMS permission missing" }
-        val subscription = SubscriptionManager.getDefaultSmsSubscriptionId()
-        check(SubscriptionManager.isValidSubscriptionId(subscription)) { "Choose an active default SMS SIM in Android settings" }
+        val subscription = checkNotNull(simFor(received)) { "No active SIM to send from" }
         return if (Build.VERSION.SDK_INT >= 31) context.getSystemService(SmsManager::class.java).createForSubscriptionId(subscription) else SmsManager.getSmsManagerForSubscriptionId(subscription)
     }
     @android.annotation.SuppressLint("MissingPermission") // SEND_SMS checked in manager; destination is strictly validated.
-    fun send(context: Context, target: String?, text: String, command: String, stopped: () -> Boolean): Boolean {
+    fun send(context: Context, target: String?, text: String, command: String, subscription: Int = -1, stopped: () -> Boolean): Boolean {
         val repo = CommandRepository.get(context)
         if (repo.settings.bool("testMode", true) || !repo.settings.bool("engineEnabled")) return false
         val number = target?.let(ReplyAddress::fromSms)
@@ -55,7 +69,7 @@ object SmsReplies {
         val id = UUID.randomUUID().toString()
         var intents = emptyList<PendingIntent>()
         return try {
-            val sms = manager(context)
+            val sms = manager(context, subscription)
             val parts = sms.divideMessage(text.take(900))
             check(parts.size in 1..8 && waiting.size < 16) { "SMS send limit reached" }
             val ticket = Ticket(parts.size)
@@ -64,7 +78,7 @@ object SmsReplies {
                 Intent(context, SmsSentReceiver::class.java).setAction("uk.jj.textwipe.SMS_SENT").setData("textwipe://sms/$id/$index".toUri()).putExtra("id", id).putExtra("part", index),
                 PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE) }
             // Record the attempt before transmission; never place message bodies or PINs in intents.
-            repo.record(command, "SMS REPLY", number, "SUBMITTED", "${parts.size} SMS part(s) submitted to the selected default SIM. Charges may apply.")
+            repo.record(command, "SMS REPLY", number, "SUBMITTED", "${parts.size} SMS part(s) submitted to the SIM that received the command, or the default SIM. Charges may apply.")
             if (stopped() || repo.settings.bool("testMode", true) || !repo.settings.bool("engineEnabled")) return false
             if (!repo.sendIfLive { if (stopped()) error("Command stopped"); sms.sendMultipartTextMessage(number, null, parts, ArrayList(intents), null) }) return false
             val deadline = SystemClock.elapsedRealtime() + 20_000
@@ -73,7 +87,7 @@ object SmsReplies {
             repo.record(command, "SMS REPLY", number, if (success) "RADIO SENT" else "UNCONFIRMED", if (success) "All parts accepted by the radio. Recipient delivery is not guaranteed." else "No complete successful radio acknowledgement within 20 seconds, or work was cancelled. No automatic resend.")
             success
         } catch (_: Exception) {
-            runCatching { repo.record(command, "SMS REPLY", number, "SEND FAILED", "SMS permission, SIM, service or radio submission failed. Check Access and the phone's default SMS SIM.") }
+            runCatching { repo.record(command, "SMS REPLY", number, "SEND FAILED", "The text could not be sent. Check that Send SMS replies is allowed and that a SIM is active.") }
             false
         } finally { waiting.remove(id); intents.forEach { it.cancel() } }
     }
